@@ -205,13 +205,16 @@ async def get_dataset(label: str = None):
     images = db.get_dataset_images(label=label)
     # Convert file paths to URL-accessible paths
     for img in images:
-        rel = img["filepath"].replace("\\", "/")
-        # Strip the dataset prefix and make it a /dataset/... URL
-        parts = rel.split("cbc_image/cbc_image/")
-        if len(parts) == 2:
-            img["url"] = f"/dataset/{parts[1]}"
-        else:
-            img["url"] = rel
+        try:
+            rel_path = Path(img["filepath"]).relative_to(DATASET_PATH)
+            img["url"] = f"/dataset/{rel_path.as_posix()}"
+        except Exception:
+            rel = img["filepath"].replace("\\", "/")
+            parts = rel.split("cbc_image/")
+            if len(parts) >= 2:
+                img["url"] = f"/dataset/{parts[-1]}"
+            else:
+                img["url"] = rel
     return JSONResponse(images)
 
 
