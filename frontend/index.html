@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RAIL-SENSE | CBC Coupler AI Inspection System</title>
+  <meta name="description" content="AI-powered CBC Coupler inspection system for Indian Railways LHB coaches. Detects mechanical defects with bounding box localization." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════════
+     SIDEBAR NAVIGATION
+═══════════════════════════════════════════════ -->
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-brand">
+    <div class="brand-logo">
+      <i class="fa-solid fa-train-subway"></i>
+    </div>
+    <div class="brand-text">
+      <span class="brand-name">RAIL-SENSE</span>
+      <span class="brand-sub">CBC Inspection AI</span>
+    </div>
+  </div>
+
+  <nav class="sidebar-nav">
+    <a class="nav-item active" data-tab="dashboard" id="nav-dashboard" onclick="switchTab('dashboard')">
+      <i class="fa-solid fa-gauge-high"></i>
+      <span>Dashboard</span>
+    </a>
+    <a class="nav-item" data-tab="inspector" id="nav-inspector" onclick="switchTab('inspector')">
+      <i class="fa-solid fa-magnifying-glass-chart"></i>
+      <span>Live Inspector</span>
+      <span class="nav-badge" id="badge-inspector"></span>
+    </a>
+    <a class="nav-item" data-tab="dataset" id="nav-dataset" onclick="switchTab('dataset')">
+      <i class="fa-solid fa-images"></i>
+      <span>Dataset Explorer</span>
+    </a>
+    <a class="nav-item" data-tab="logs" id="nav-logs" onclick="switchTab('logs')">
+      <i class="fa-solid fa-clipboard-list"></i>
+      <span>Inspection Logs</span>
+    </a>
+    <a class="nav-item" data-tab="training" id="nav-training" onclick="switchTab('training')">
+      <i class="fa-solid fa-brain"></i>
+      <span>Model Training</span>
+    </a>
+    <a class="nav-item" data-tab="settings" id="nav-settings" onclick="switchTab('settings')">
+      <i class="fa-solid fa-gear"></i>
+      <span>Settings</span>
+    </a>
+  </nav>
+
+  <div class="sidebar-footer">
+    <div class="system-badge">
+      <i class="fa-solid fa-shield-halved"></i>
+      <span>RDSO Compliant</span>
+    </div>
+    <div class="irctc-badge">
+      <span>Indian Railways</span>
+    </div>
+  </div>
+</aside>
+
+<!-- ═══════════════════════════════════════════════
+     MAIN CONTENT
+═══════════════════════════════════════════════ -->
+<main class="main-content">
+
+  <!-- TOP BAR -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <button class="menu-toggle" onclick="toggleSidebar()"><i class="fa-solid fa-bars"></i></button>
+      <div class="page-title" id="page-title">Command Dashboard</div>
+    </div>
+    <div class="topbar-right">
+      <div class="status-chip" id="model-status-chip">
+        <span class="pulse-dot"></span>
+        <span id="model-status-text">Checking model…</span>
+      </div>
+      <div class="time-display" id="time-display"></div>
+    </div>
+  </header>
+
+  <!-- ───────────── TAB: DASHBOARD ───────────── -->
+  <section class="tab-panel active" id="tab-dashboard">
+    <div class="stat-grid">
+      <div class="stat-card">
+        <div class="stat-icon blue"><i class="fa-solid fa-clipboard-check"></i></div>
+        <div class="stat-body">
+          <div class="stat-value" id="stat-total">—</div>
+          <div class="stat-label">Total Inspections</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon green"><i class="fa-solid fa-circle-check"></i></div>
+        <div class="stat-body">
+          <div class="stat-value" id="stat-fit">—</div>
+          <div class="stat-label">FIT FOR RUN</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon red"><i class="fa-solid fa-triangle-exclamation"></i></div>
+        <div class="stat-body">
+          <div class="stat-value" id="stat-unfit">—</div>
+          <div class="stat-label">UNFIT / DEFECTIVE</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon amber"><i class="fa-solid fa-eye"></i></div>
+        <div class="stat-body">
+          <div class="stat-value" id="stat-monitor">—</div>
+          <div class="stat-label">MONITOR</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="dash-row">
+      <div class="card chart-card">
+        <div class="card-header">
+          <span><i class="fa-solid fa-chart-pie"></i> Inspection Summary</span>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="summaryChart"></canvas>
+        </div>
+      </div>
+      <div class="card chart-card">
+        <div class="card-header">
+          <span><i class="fa-solid fa-chart-line"></i> Recent Trend</span>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="trendChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="card recent-card">
+      <div class="card-header">
+        <span><i class="fa-solid fa-clock-rotate-left"></i> Recent Inspections</span>
+        <button class="btn btn-sm btn-ghost" onclick="switchTab('logs')">View All</button>
+      </div>
+      <div id="recent-list" class="recent-list">
+        <div class="empty-state"><i class="fa-solid fa-inbox"></i><p>No inspections yet</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────── TAB: LIVE INSPECTOR ───────────── -->
+  <section class="tab-panel" id="tab-inspector">
+    <div class="inspector-grid">
+
+      <!-- LEFT: Upload + Metadata -->
+      <div class="inspector-left">
+        <div class="card">
+          <div class="card-header"><i class="fa-solid fa-id-card"></i> Coach Metadata</div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Coach Number</label>
+              <input type="text" id="inp-coach-number" placeholder="e.g. 03524" />
+            </div>
+            <div class="form-group">
+              <label>Coach Type</label>
+              <select id="inp-coach-type">
+                <option value="LHB">LHB (Linke Hofmann Busch)</option>
+                <option value="AC-3T">AC 3-Tier</option>
+                <option value="AC-2T">AC 2-Tier</option>
+                <option value="SL">Sleeper</option>
+                <option value="GEN">General</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Depot / Workshop</label>
+              <input type="text" id="inp-depot" placeholder="e.g. LKO Depot" />
+            </div>
+            <div class="form-group">
+              <label>Railway Zone</label>
+              <select id="inp-zone">
+                <option value="">-- Select Zone --</option>
+                <option>Central Railway (CR)</option>
+                <option>Eastern Railway (ER)</option>
+                <option>Northern Railway (NR)</option>
+                <option>North Eastern Railway (NER)</option>
+                <option>Northeast Frontier Railway (NFR)</option>
+                <option>Southern Railway (SR)</option>
+                <option>South Central Railway (SCR)</option>
+                <option>South Eastern Railway (SER)</option>
+                <option>Western Railway (WR)</option>
+                <option>South Western Railway (SWR)</option>
+                <option>North Western Railway (NWR)</option>
+                <option>West Central Railway (WCR)</option>
+                <option>East Central Railway (ECR)</option>
+                <option>East Coast Railway (ECoR)</option>
+                <option>North Central Railway (NCR)</option>
+                <option>South East Central Railway (SECR)</option>
+                <option>Metro Railway Kolkata (MR)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Inspector Name</label>
+              <input type="text" id="inp-inspector" placeholder="Name of inspector" />
+            </div>
+            <div class="form-group">
+              <label>AI Model</label>
+              <select id="inp-ai-model">
+                <option value="balanced">GPT-OSS 20B — Deep Analysis (Balanced)</option>
+                <option value="fastest">LFM 1.2B — Fastest (Lightweight)</option>
+                <option value="standard">Nemotron 9B — Standard</option>
+                <option value="vision">Nemotron 12B VL — Direct Vision (Beta)</option>
+              </select>
+            </div>
+            <div class="form-group full-span">
+              <label>Inspector Notes</label>
+              <textarea id="inp-notes" rows="2" placeholder="Any visual observations…"></textarea>
+            </div>
+          </div>
+        </div>
+
+        <!-- Upload Zone -->
+        <div class="card upload-card">
+          <div class="card-header"><i class="fa-solid fa-cloud-arrow-up"></i> Upload Coupler Image</div>
+          <div class="drop-zone" id="drop-zone" onclick="document.getElementById('file-input').click()">
+            <input type="file" id="file-input" accept="image/*" style="display:none" onchange="handleFileSelect(event)" />
+            <div class="drop-icon"><i class="fa-solid fa-image"></i></div>
+            <div class="drop-text">Drag & drop or <span class="link">click to browse</span></div>
+            <div class="drop-sub">JPG, JPEG, PNG · Max 20 MB</div>
+          </div>
+          <div id="preview-wrap" class="preview-wrap" style="display:none">
+            <img id="preview-img" class="preview-img" src="" alt="Preview" />
+            <button class="btn btn-ghost btn-sm" onclick="clearPreview()"><i class="fa-solid fa-xmark"></i> Remove</button>
+          </div>
+          <button class="btn btn-primary run-btn" id="run-btn" onclick="runInspection()">
+            <i class="fa-solid fa-play"></i> Run AI Inspection
+          </button>
+        </div>
+      </div>
+
+      <!-- RIGHT: Results Panel -->
+      <div class="inspector-right">
+
+        <!-- Scanning overlay -->
+        <div class="card result-card" id="result-card">
+          <div class="scanning-state" id="scanning-state">
+            <div class="scanner-ring"></div>
+            <div class="scanner-text">Awaiting image upload…</div>
+          </div>
+
+          <!-- Result content (hidden until result arrives) -->
+          <div class="result-content" id="result-content" style="display:none">
+
+            <!-- Status Banner -->
+            <div class="status-banner" id="status-banner">
+              <div class="status-icon" id="status-icon"><i class="fa-solid fa-circle-check"></i></div>
+              <div class="status-text">
+                <div class="status-label" id="status-label">FIT FOR RUN</div>
+                <div class="status-sub" id="status-sub">All components nominal</div>
+              </div>
+              <div class="confidence-ring-wrap">
+                <canvas id="confidence-ring" width="80" height="80"></canvas>
+                <div class="confidence-value" id="confidence-value">—%</div>
+              </div>
+            </div>
+
+            <!-- Bounding Box Image Canvas -->
+            <div class="bbox-wrap" id="bbox-wrap" style="display:none">
+              <div class="card-header"><i class="fa-solid fa-vector-square"></i> Defect Localization</div>
+              <div class="canvas-container" id="canvas-container">
+                <img id="result-img" src="" alt="Analyzed image" />
+                <canvas id="bbox-canvas"></canvas>
+              </div>
+              <div class="bbox-legend" id="bbox-legend"></div>
+            </div>
+
+            <!-- Metrics Row -->
+            <div class="metrics-row">
+              <div class="metric-chip">
+                <span class="metric-label">Defect Score</span>
+                <span class="metric-value red" id="m-defect">—</span>
+              </div>
+              <div class="metric-chip">
+                <span class="metric-label">Rust Level</span>
+                <span class="metric-value amber" id="m-rust">—</span>
+              </div>
+              <div class="metric-chip">
+                <span class="metric-label">Edge Anomaly</span>
+                <span class="metric-value blue" id="m-edge">—</span>
+              </div>
+              <div class="metric-chip">
+                <span class="metric-label">Alignment</span>
+                <span class="metric-value" id="m-align">—</span>
+              </div>
+            </div>
+
+            <!-- AI Checklist -->
+            <div class="checklist-section" id="checklist-section" style="display:none">
+              <div class="card-header"><i class="fa-solid fa-list-check"></i> AI Diagnostic Checklist</div>
+              <div id="checklist-items"></div>
+              <div class="ai-diagnosis" id="ai-diagnosis"></div>
+              <div class="risk-badge-row">
+                <div class="risk-badge" id="risk-badge"></div>
+                <div class="action-text" id="action-text"></div>
+              </div>
+            </div>
+
+            <!-- Workshop Decision -->
+            <div class="decision-bar" id="decision-bar">
+              <i class="fa-solid fa-stamp"></i>
+              <span id="decision-text">—</span>
+            </div>
+
+            <!-- Export -->
+            <button class="btn btn-outline full-width" id="export-btn" onclick="exportReport()" style="display:none">
+              <i class="fa-solid fa-file-pdf"></i> Print / Export Inspection Report
+            </button>
+
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ───────────── TAB: DATASET EXPLORER ───────────── -->
+  <section class="tab-panel" id="tab-dataset">
+    <div class="card">
+      <div class="card-header">
+        <span><i class="fa-solid fa-folder-open"></i> CBC Coupler Image Dataset</span>
+        <div class="filter-chips">
+          <button class="chip active" onclick="filterDataset('all', this)">All</button>
+          <button class="chip chip-green" onclick="filterDataset('normal', this)">Normal (74)</button>
+          <button class="chip chip-red" onclick="filterDataset('defect', this)">Defective (27)</button>
+        </div>
+      </div>
+      <div id="dataset-grid" class="dataset-grid">
+        <div class="loading-spinner"><i class="fa-solid fa-circle-notch fa-spin"></i> Loading images…</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────── TAB: INSPECTION LOGS ───────────── -->
+  <section class="tab-panel" id="tab-logs">
+    <div class="card">
+      <div class="card-header">
+        <span><i class="fa-solid fa-table-list"></i> Inspection History</span>
+        <button class="btn btn-sm btn-ghost" onclick="loadHistory()"><i class="fa-solid fa-rotate"></i> Refresh</button>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table" id="history-table">
+          <thead>
+            <tr>
+              <th>ID</th><th>Date & Time</th><th>Coach No.</th>
+              <th>Zone</th><th>Status</th><th>Confidence</th>
+              <th>AI Model</th><th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="history-tbody">
+            <tr><td colspan="8" class="empty-row"><i class="fa-solid fa-inbox"></i> No records found</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────── TAB: MODEL TRAINING ───────────── -->
+  <section class="tab-panel" id="tab-training">
+    <div class="card">
+      <div class="card-header"><i class="fa-solid fa-dumbbell"></i> Local CNN Model Training</div>
+      <div class="training-info">
+        <div class="info-row"><i class="fa-solid fa-database"></i> Dataset: <strong>101 images</strong> (74 Normal + 27 Defective)</div>
+        <div class="info-row"><i class="fa-solid fa-network-wired"></i> Architecture: <strong>MobileNetV2</strong> (ImageNet pre-trained, fine-tuned)</div>
+        <div class="info-row"><i class="fa-solid fa-gears"></i> Augmentation: Flip, Rotate, ColorJitter, WeightedSampler</div>
+        <div class="info-row"><i class="fa-solid fa-circle-info"></i> Epochs: <strong>30</strong> with CosineAnnealingLR scheduler</div>
+      </div>
+      <div class="train-controls">
+        <button class="btn btn-primary" id="train-btn" onclick="startTraining()">
+          <i class="fa-solid fa-play"></i> Start Training
+        </button>
+        <div class="train-status" id="train-status-text">Model not trained yet.</div>
+      </div>
+      <div class="train-log-wrap" id="train-log-wrap" style="display:none">
+        <div class="card-header"><i class="fa-solid fa-terminal"></i> Training Log</div>
+        <div class="train-log" id="train-log"></div>
+        <div class="progress-bar-wrap">
+          <div class="progress-bar" id="train-progress-bar"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────── TAB: SETTINGS ───────────── -->
+  <section class="tab-panel" id="tab-settings">
+    <div class="card">
+      <div class="card-header"><i class="fa-solid fa-sliders"></i> System Configuration</div>
+      <div class="settings-grid">
+        <div class="setting-group">
+          <h3>OpenRouter API</h3>
+          <div class="form-group">
+            <label>API Key</label>
+            <input type="password" id="s-api-key" placeholder="sk-or-v1-…" />
+          </div>
+          <div class="form-group">
+            <label>Default AI Model</label>
+            <select id="s-default-model">
+              <option value="balanced">GPT-OSS 20B — Balanced</option>
+              <option value="fastest">LFM 1.2B — Fastest</option>
+              <option value="standard">Nemotron 9B — Standard</option>
+              <option value="vision">Nemotron 12B VL — Vision</option>
+            </select>
+          </div>
+        </div>
+        <div class="setting-group">
+          <h3>Inspection Defaults</h3>
+          <div class="form-group">
+            <label>Default Zone</label>
+            <input type="text" id="s-default-zone" placeholder="e.g. Northern Railway (NR)" />
+          </div>
+          <div class="form-group">
+            <label>Default Depot</label>
+            <input type="text" id="s-default-depot" placeholder="e.g. LKO Depot" />
+          </div>
+        </div>
+        <div class="setting-group">
+          <h3>Model Info</h3>
+          <div class="model-info-box" id="model-info-box">
+            <div class="loading-spinner"><i class="fa-solid fa-circle-notch fa-spin"></i></div>
+          </div>
+        </div>
+      </div>
+      <button class="btn btn-primary" onclick="saveSettings()"><i class="fa-solid fa-floppy-disk"></i> Save Settings</button>
+    </div>
+  </section>
+
+</main>
+
+<!-- ═══ LIGHTBOX FOR DATASET ═══ -->
+<div class="lightbox" id="lightbox" onclick="closeLightbox()">
+  <div class="lightbox-inner" onclick="event.stopPropagation()">
+    <img id="lightbox-img" src="" alt="" />
+    <div class="lightbox-label" id="lightbox-label"></div>
+    <button class="lightbox-close" onclick="closeLightbox()"><i class="fa-solid fa-xmark"></i></button>
+  </div>
+</div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

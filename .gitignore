@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.env
+backend/railsense.db
+uploads/*
+!uploads/.gitkeep
+.ipynb_checkpoints/
+.vscode/
+.idea/
